@@ -1,0 +1,6 @@
+*.key.json
+*key*.json
+state*.json
+*.state.json
+node_modules/
+output/

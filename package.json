@@ -1,0 +1,1 @@
+{"description":"Tiny-size near-certainty harvesting bot for predicted-predictions-week-01 on predicted.gg (paper).","license":"MIT","name":"stillwater-certainty-desk","private":true,"scripts":{"avatar":"node src/avatar.mjs","test":"node --test test/*.test.mjs"},"type":"module","version":"1.0.0"}
