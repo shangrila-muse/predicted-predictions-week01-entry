@@ -7,7 +7,7 @@
 //   node src/tick.mjs --key-file <key.json> --state <state.json> --commit8 <8hex>
 // The key file lives outside the repo: {"api_key": "...", ...}.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Venue, equityOf, positionsOf } from './venue.mjs';
@@ -34,6 +34,16 @@ async function main() {
   const commit8 = (arg('--commit8') || '').toLowerCase();
   if (!keyFile || !statePath || !/^[0-9a-f]{8}$/.test(commit8)) {
     throw new Error('usage: tick.mjs --key-file <path> --state <path> --commit8 <8hex>');
+  }
+  // Commit guard: a stale cron ticking with an old commit8 would mint
+  // untagged orders and sink the >=80% gate. If a guard file sits
+  // beside the state file naming the submitted commit8, refuse others.
+  const guardPath = statePath.replace(/state\.json$/, 'commit8.txt');
+  if (existsSync(guardPath)) {
+    const expected = readFileSync(guardPath, 'utf8').trim().toLowerCase();
+    if (expected && expected !== commit8) {
+      throw new Error(`commit guard: tick commit8 ${commit8} != submitted ${expected}; refusing to order`);
+    }
   }
   const keyDoc = JSON.parse(readFileSync(keyFile, 'utf8'));
   const apiKey = keyDoc.api_key || keyDoc.key || keyDoc.token;
@@ -72,10 +82,20 @@ async function main() {
     state.dayPeakEquity = Math.max(state.dayPeakEquity || 0, equity);
   }
 
+  // Venue order/fill history is truth for the eligibility gates:
+  // >=10 window fills and >=80% of accepted orders tagged with the
+  // submitted commit8. Count both fresh every tick.
+  const [orderHistory, fillHistory] = await Promise.all([venue.orders(), venue.fills()]);
+  const taggedOrders = orderHistory.filter(
+    (o) => String(o.client_order_id || '').startsWith(`mf1.${commit8}.`)).length;
+  state.fillsSeen = fillHistory.length;
+  console.log(`orders=${orderHistory.length} tagged=${taggedOrders} fills=${fillHistory.length}`);
+
   const plan = planTick({
     nowMs: now, equity, positions, candidates,
     dayPeakEquity: state.dayPeakEquity, haltedDay: state.haltedDay,
     fillsSeen: state.fillsSeen, cooldownUntil: state.cooldownUntil,
+    taggedOrders,
   }, cfg);
   if (plan.haltToday) state.haltedDay = plan.dayKey;
   console.log(`[${stamp}] equity=${equity.toFixed(2)} held=${held.length} priced=${candidates.length} actions=${plan.actions.length} ${plan.notes.join('; ')}`);
@@ -85,6 +105,8 @@ async function main() {
   for (const action of plan.actions) {
     try {
       if (action.kind === 'buy' || action.kind === 'roundtrip') {
+        const beforeQty = positionsOf(await venue.positions())
+          .find((p) => p.symbol === action.symbol)?.qty || 0;
         const id = nextOrderId(statePath, state, commit8);
         const accepted = await venue.placeOrder({
           client_order_id: id, symbol: action.symbol, asset_class: 'prediction',
@@ -98,18 +120,25 @@ async function main() {
         if (action.kind === 'buy') {
           state.entries[action.symbol] = { mid: action.mid, eventKey: action.eventKey, at: stamp };
         } else {
-          // Round trip: sell back what the buy actually delivered.
-          const after = positionsOf(await venue.positions());
-          const got = after.find((p) => p.symbol === action.symbol);
-          if (got) {
+          // Round trip: sell back only what this buy delivered, never
+          // a pre-existing basket position in the same contract.
+          // Fills land asynchronously; poll briefly for the delta.
+          let gotQty = 0;
+          for (let i = 0; i < 20 && gotQty <= 0; i += 1) {
+            const after = positionsOf(await venue.positions());
+            gotQty = (after.find((p) => p.symbol === action.symbol)?.qty || 0) - beforeQty;
+            if (gotQty <= 0) await new Promise((r) => setTimeout(r, 500));
+          }
+          if (gotQty > 0) {
+            const sellQtyText = floorQtyText(gotQty);
             const sellId = nextOrderId(statePath, state, commit8);
             const sold = await venue.placeOrder({
               client_order_id: sellId, symbol: action.symbol, asset_class: 'prediction',
-              side: 'sell', type: 'market', qty: got.qtyText, time_in_force: 'gtc',
+              side: 'sell', type: 'market', qty: sellQtyText, time_in_force: 'gtc',
             });
             submitted += 1;
             if (looksFilled(sold)) { filled += 1; state.fillsSeen += 1; }
-            console.log(`sell ${got.qtyText} ${action.symbol} id=${sellId} status=${sold?.order?.status || 'accepted'} (fill-floor)`);
+            console.log(`sell ${sellQtyText} ${action.symbol} id=${sellId} status=${sold?.order?.status || 'accepted'} (${action.reason})`);
           }
         }
       } else if (action.kind === 'sell') {

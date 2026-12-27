@@ -32,6 +32,23 @@ export class Venue {
   account() { return this.call('/v1/account'); }
   positions() { return this.call('/v1/positions'); }
 
+  async allItems(path) {
+    const items = [];
+    let cursor = '';
+    for (let page = 0; page < 40; page += 1) {
+      const q = `${path}${path.includes('?') ? '&' : '?'}limit=500` +
+        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+      const doc = await this.call(q);
+      items.push(...(doc.items || []));
+      if (!doc.has_more || !doc.next_cursor) break;
+      cursor = doc.next_cursor;
+    }
+    return items;
+  }
+
+  orders() { return this.allItems('/v1/orders'); }
+  fills() { return this.allItems('/v1/fills'); }
+
   async openPredictionInstruments() {
     const items = [];
     let cursor = '';

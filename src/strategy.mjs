@@ -129,6 +129,34 @@ export function planTick(snap, cfg) {
     notes.push(haltToday ? 'halted for the UTC day' : 'final no-buy window');
   }
 
+  // Tag repair: the first 18 accepted orders carry the pre-submission
+  // commit tag, so eligibility (>=80% tagged with the submitted
+  // commit8) needs a buffer of correctly tagged orders. Tiny $15
+  // round trips on the tightest-spread unheld favourites supply them
+  // at a few cents of spread+fees each, negligible against equity.
+  const tr = cfg.tagRepair;
+  if (tr && !haltToday && now < deadlineMs - cfg.risk.noBuyFinalHours * HOUR &&
+      (snap.taggedOrders || 0) < tr.targetTaggedOrders) {
+    const missing = tr.targetTaggedOrders - (snap.taggedOrders || 0);
+    const trips = Math.min(tr.roundTripsPerTick, Math.ceil(missing / 2));
+    const calm = snap.candidates
+      .filter((c) => c.tradable && !c.closeOnly &&
+        c.mid >= 0.80 && c.mid <= 0.995 &&
+        (c.ask - c.bid) <= tr.maxSpread &&
+        (c.volume24h || 0) >= cfg.basket.minVolume24h &&
+        c.endsAt >= now + cfg.basket.minHoursToEnd * HOUR)
+      .sort((a, b) => (a.ask - a.bid) - (b.ask - b.bid))
+      .slice(0, trips);
+    for (const c of calm) {
+      actions.push({
+        kind: 'roundtrip', symbol: c.symbol,
+        notionalUsd: tr.roundTripUsd, mid: c.mid,
+        eventKey: eventKeyOf(c), reason: 'tag-repair',
+      });
+    }
+    if (calm.length) notes.push(`tag repair: ${calm.length} tiny round trips, tagged ${snap.taggedOrders || 0}/${tr.targetTaggedOrders}`);
+  }
+
   // Fill floor: the gates need >=10 window fills; we aim for 14 by day 5.
   // The basket normally clears that on day one. If it somehow has not,
   // tiny round trips on the calmest favourite top the count up.

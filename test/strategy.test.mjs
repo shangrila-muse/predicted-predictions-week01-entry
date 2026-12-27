@@ -19,15 +19,29 @@ function candidate(over = {}) {
 function snap(over = {}) {
   return {
     nowMs: NOW, equity: 100000, positions: [], candidates: [candidate()],
-    dayPeakEquity: 100000, haltedDay: null, fillsSeen: 0, cooldownUntil: {}, ...over,
+    dayPeakEquity: 100000, haltedDay: null, fillsSeen: 0, cooldownUntil: {},
+    taggedOrders: 160, ...over,
   };
 }
 
-test('buys a liquid favourite at 0.4% of equity', () => {
-  const plan = planTick(snap(), cfg);
+test('buys a liquid favourite at 0.15% of equity', () => {
+  const plan = planTick(snap({ taggedOrders: 160 }), cfg);
   assert.equal(plan.actions.length, 1);
   assert.equal(plan.actions[0].kind, 'buy');
-  assert.equal(plan.actions[0].notionalUsd, 400);
+  assert.equal(plan.actions[0].notionalUsd, 150);
+});
+
+test('tag repair plans tiny round trips until target tagged orders', () => {
+  const many = Array.from({ length: 10 }, (_, i) => candidate({
+    symbol: `M${i}_YES.POLYMARKET`, eventKey: `event-${i}`,
+    bid: 0.938, ask: 0.942, mid: 0.94,
+  }));
+  const plan = planTick(snap({ candidates: many, taggedOrders: 0 }), cfg);
+  const trips = plan.actions.filter((a) => a.reason === 'tag-repair');
+  assert.equal(trips.length, cfg.tagRepair.roundTripsPerTick);
+  assert.ok(trips.every((a) => a.notionalUsd === cfg.tagRepair.roundTripUsd));
+  const done = planTick(snap({ candidates: many, taggedOrders: 160 }), cfg);
+  assert.ok(!done.actions.some((a) => a.reason === 'tag-repair'));
 });
 
 test('rejects longshots, wide spreads, thin and soon-ending contracts', () => {

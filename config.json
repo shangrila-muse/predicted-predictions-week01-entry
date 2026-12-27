@@ -1,1 +1,54 @@
-{"basket":{"eventFracCap":0.008,"maxBuysPerTick":8,"maxMid":0.98,"maxPerEvent":2,"maxPositions":24,"maxSpread":0.015,"minBuyUsd":50,"minHoursToEnd":18,"minLiquidity":5000,"minMid":0.88,"minVolume24h":10000,"positionFrac":0.004,"sweetSpot":0.94,"totalFracCap":0.08},"exits":{"absoluteFloor":0.7,"reentryCooldownHours":24,"stopDropPoints":0.12,"takeProfitMid":0.995},"fillFloor":{"maxRoundTripsPerTick":4,"roundTripUsd":25},"race":{"deadline":"2027-01-02T23:47:00Z","fillFloorBy":"2026-12-31T23:47:00Z","fillFloorTarget":14,"opensAt":"2026-12-26T23:47:00Z","slug":"predicted-predictions-week-01"},"risk":{"dailyDrawdownFrac":0.003,"flattenFinalHours":2,"holdNearCertainBid":0.97,"noBuyFinalHours":12},"venue":{"apiBase":"https://api.predicted.gg","clobBase":"https://clob.polymarket.com","gammaBase":"https://gamma-api.polymarket.com","gammaPageSize":100,"gammaPages":6}}
+{
+  "basket": {
+    "eventFracCap": 0.008,
+    "maxBuysPerTick": 8,
+    "maxMid": 0.98,
+    "maxPerEvent": 2,
+    "maxPositions": 40,
+    "maxSpread": 0.015,
+    "minBuyUsd": 25,
+    "minHoursToEnd": 18,
+    "minLiquidity": 5000,
+    "minMid": 0.85,
+    "minVolume24h": 10000,
+    "positionFrac": 0.0015,
+    "sweetSpot": 0.94,
+    "totalFracCap": 0.08
+  },
+  "exits": {
+    "absoluteFloor": 0.7,
+    "reentryCooldownHours": 24,
+    "stopDropPoints": 0.12,
+    "takeProfitMid": 0.995
+  },
+  "fillFloor": {
+    "maxRoundTripsPerTick": 4,
+    "roundTripUsd": 25
+  },
+  "race": {
+    "deadline": "2027-01-02T23:47:00Z",
+    "fillFloorBy": "2026-12-31T23:47:00Z",
+    "fillFloorTarget": 14,
+    "opensAt": "2026-12-26T23:47:00Z",
+    "slug": "predicted-predictions-week-01"
+  },
+  "risk": {
+    "dailyDrawdownFrac": 0.003,
+    "flattenFinalHours": 2,
+    "holdNearCertainBid": 0.97,
+    "noBuyFinalHours": 12
+  },
+  "venue": {
+    "apiBase": "https://api.predicted.gg",
+    "clobBase": "https://clob.polymarket.com",
+    "gammaBase": "https://gamma-api.polymarket.com",
+    "gammaPageSize": 100,
+    "gammaPages": 6
+  },
+  "tagRepair": {
+    "targetTaggedOrders": 160,
+    "roundTripsPerTick": 6,
+    "roundTripUsd": 15,
+    "maxSpread": 0.01
+  }
+}

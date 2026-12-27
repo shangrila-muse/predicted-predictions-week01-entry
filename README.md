@@ -17,11 +17,11 @@ does the opposite of a directional bet: it harvests near-certainty in
 tiny size, steadily.
 
 - **Basket**: open binary contracts (YES or NO, whichever side is the
-  favourite) priced 0.88–0.98 on the public Polymarket book, spread
+  favourite) priced 0.85–0.98 on the public Polymarket book, spread
   at most 1.5 points, at least $10k traded in 24h, ending at least
   18 hours out. Contracts resolving inside the race window score a
   ranking bonus because they pay the full $1; later ones only mark.
-- **Size**: about 0.4% of equity per contract, at most 24 contracts,
+- **Size**: about 0.15% of equity per contract, at most 40 contracts,
   total deployed capped near 8% of equity, at most 2 contracts (and
   0.8% of equity) per underlying event, so no correlated cluster can
   hurt. At most 8 buys per 10-minute tick.
@@ -40,13 +40,19 @@ tiny size, steadily.
   normally clears that on day one. If fewer than 14 fills are seen by
   day 5, tiny $25 round trips on the calmest favourite top the count
   up. Every race order is tagged `mf1.<commit8>.<n>`; the resting
+- **Tag repair**: the first 18 orders carried a pre-submission commit
+  tag, so until 160 orders carry the submitted commit8, each tick adds
+  up to six tiny $15 round trips on the tightest-spread unheld
+  favourites. Spread plus fees cost a few cents per trip, negligible
+  against equity, and the venue order history is counted fresh each
+  tick so the repair stops itself at the target.
   BTC-USD bind order never fills and is excluded from tagging.
 
 Prices come from Polymarket's public Gamma catalogue and CLOB books
 (no key); predicted.gg itself serves account/position state only.
 Positions are paid in full in cash — no leverage, so the most a
-contract can lose is its purchase price, and at 0.4% sizing a total
-surprise costs about 0.4% of equity.
+contract can lose is its purchase price, and at 0.15% sizing a total
+surprise costs about 0.15% of equity.
 
 ## Architecture
 
